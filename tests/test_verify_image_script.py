@@ -155,3 +155,55 @@ def test_verify_image_fails_when_file_inspection_fails(tmp_path: Path) -> None:
 
     assert res.returncode != 0
     assert "volume rm -f ha-verify-test-vol" in argv_log.read_text(encoding="utf-8")
+
+
+def test_verify_image_fails_when_early_required_file_missing(tmp_path: Path) -> None:
+    fake_cfg = tmp_path / "fake_cfg"
+    (fake_cfg / "prompts").mkdir(parents=True)
+    (fake_cfg / "prompts" / "assistant_system_prompt.txt").write_text("ok\n", encoding="utf-8")
+    (fake_cfg / "custom_components" / "demo").mkdir(parents=True)
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    _make_exec(
+        bin_dir / "docker",
+        f"""#!/bin/sh
+case "$1" in
+  volume)
+    if [ "$2" = "create" ]; then printf "ha-verify-test-vol\\n"; fi
+    exit 0
+    ;;
+  run)
+    case "$*" in
+      *check_config*)
+        printf "Testing configuration at /config\\n"
+        exit 0
+        ;;
+      *custom_components*)
+        while [ "$#" -gt 0 ]; do
+          if [ "$1" = "-c" ]; then
+            shift
+            cmd="$(printf '%s' "$1" | sed "s|/config|{fake_cfg}|g")"
+            exec /bin/sh -c "$cmd"
+          fi
+          shift
+        done
+        exit 2
+        ;;
+    esac
+    ;;
+esac
+exit 0
+""",
+    )
+    env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}"}
+
+    res = subprocess.run(
+        [str(SCRIPT), "ha-gateway:verify"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert res.returncode != 0

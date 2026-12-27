@@ -74,6 +74,17 @@ def test_entrypoint_seeds_empty_config_and_execs_init(tmp_path: Path) -> None:
     assert (cfg_dir / "automations.yaml").read_text(encoding="utf-8") == "[]\n"
     assert (cfg_dir / "scripts.yaml").read_text(encoding="utf-8") == "{}\n"
     assert (cfg_dir / "scenes.yaml").read_text(encoding="utf-8") == "[]\n"
+    for rel in (
+        "configuration.yaml",
+        "knx.yaml",
+        "packages/light_fusion.yaml",
+        "prompts/assistant_system_prompt.txt",
+        "automations.yaml",
+        "scripts.yaml",
+        "scenes.yaml",
+        ".ha-gateway-managed-files",
+    ):
+        assert ((cfg_dir / rel).stat().st_mode & 0o777) == 0o644, f"{rel} mode mismatch"
     assert not (cfg_dir / ".ha-gateway-seeded").exists()
     assert args_log.read_text(encoding="utf-8").splitlines() == ["--flag", "value with space"]
 

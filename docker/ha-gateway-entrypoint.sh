@@ -33,6 +33,7 @@ copy_file_atomic() {
     active_bak=""
     active_dst=""
     cp "${src_file}" "${tmp_file}"
+    chmod 0644 "${tmp_file}"
     mv "${tmp_file}" "${dst_file}"
     active_tmp=""
 }
@@ -54,6 +55,7 @@ seed_file_if_missing() {
         active_bak=""
         active_dst=""
         printf '%s\n' "${default_content}" > "${tmp_file}"
+        chmod 0644 "${tmp_file}"
         mv "${tmp_file}" "${dst_file}"
         active_tmp=""
     fi
@@ -154,6 +156,7 @@ if [ -d "${default_cfg_dir}" ]; then
     fi
 
     if [ ! -f "${manifest_file}" ] || ! cmp -s "${new_manifest}" "${manifest_file}"; then
+        chmod 0644 "${new_manifest}"
         mv "${new_manifest}" "${manifest_file}"
     else
         rm -f "${new_manifest}"

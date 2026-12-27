@@ -37,4 +37,4 @@ docker run --rm --network none \
     -v "${verify_vol}:/config" \
     -e HA_INIT_BIN=/bin/sh \
     "${image_ref}" \
-    -c 'for f in configuration.yaml knx.yaml automations.yaml scripts.yaml scenes.yaml packages/light_fusion.yaml packages/climate_and_covers.yaml prompts/assistant_system_prompt.txt; do test -f "/config/${f}"; done && ls -ld /config/custom_components/*'
+    -c 'set -e; for f in configuration.yaml knx.yaml automations.yaml scripts.yaml scenes.yaml packages/light_fusion.yaml packages/climate_and_covers.yaml prompts/assistant_system_prompt.txt; do test -f "/config/${f}"; done; ls -ld /config/custom_components/*'
