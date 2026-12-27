@@ -1,0 +1,336 @@
+# 底层 KNX 原始实体（请勿直接暴露给大模型，统一由 packages/ 下的上层实体对外控制）
+# 网关地址: 192.168.31.111:3671
+
+switch:
+- name: 玄关筒灯 供电回路
+  default_entity_id: switch.knx_entrance_downlight
+  unique_id: knx_1634822_power
+  address: 1/0/17
+  state_address: 1/0/17
+- name: 玄关灯带灯 供电回路
+  default_entity_id: switch.knx_entrance_strip_light
+  unique_id: knx_1634830_power
+  address: 1/0/18
+  state_address: 1/0/18
+- name: 客厅主灯 供电回路
+  default_entity_id: switch.knx_living_room_main_light
+  unique_id: knx_1634831_power
+  address: 1/0/23
+  state_address: 1/0/23
+- name: 客厅灯带灯 供电回路
+  default_entity_id: switch.knx_living_room_strip_light
+  unique_id: knx_1634832_power
+  address: 1/0/22
+  state_address: 1/0/22
+- name: 客厅筒灯 供电回路
+  default_entity_id: switch.knx_living_room_downlight
+  unique_id: knx_1634855_power
+  address: 1/0/21
+  state_address: 1/0/21
+- name: 客厅空调 开关
+  default_entity_id: switch.knx_living_room_ac_power
+  unique_id: knx_1634857_power
+  address: 12/1/3
+  state_address: 12/1/131
+- name: 餐厅主灯 供电回路
+  default_entity_id: switch.knx_dining_room_main_light
+  unique_id: knx_1634833_power
+  address: 1/0/20
+  state_address: 1/0/20
+- name: 餐厅新风 开关
+  default_entity_id: switch.knx_dining_room_fresh_air_power
+  unique_id: knx_1634851_power
+  address: 14/1/1
+  state_address: 14/1/1
+- name: 餐厅筒灯 供电回路
+  default_entity_id: switch.knx_dining_room_downlight
+  unique_id: knx_1634852_power
+  address: 1/0/19
+  state_address: 1/0/19
+- name: 次卧空调 开关
+  default_entity_id: switch.knx_guest_bedroom_ac_power
+  unique_id: knx_1634858_power
+  address: 12/1/5
+  state_address: 12/1/133
+- name: 主卧主灯 供电回路
+  default_entity_id: switch.knx_master_bedroom_main_light
+  unique_id: knx_1634837_power
+  address: 1/0/24
+  state_address: 1/0/24
+- name: 主卧筒灯 供电回路
+  default_entity_id: switch.knx_master_bedroom_downlight
+  unique_id: knx_1634838_power
+  address: 1/0/34
+  state_address: 1/0/34
+- name: 主卧灯带灯 供电回路
+  default_entity_id: switch.knx_master_bedroom_strip_light
+  unique_id: knx_1634839_power
+  address: 1/0/33
+  state_address: 1/0/33
+- name: 主卫筒灯 供电回路
+  default_entity_id: switch.knx_master_bathroom_downlight
+  unique_id: knx_1634840_power
+  address: 1/0/36
+  state_address: 1/0/36
+- name: 主卫灯带灯 供电回路
+  default_entity_id: switch.knx_master_bathroom_strip_light
+  unique_id: knx_1634841_power
+  address: 1/0/35
+  state_address: 1/0/35
+- name: 主卧空调 开关
+  default_entity_id: switch.knx_master_bedroom_ac_power
+  unique_id: knx_1634859_power
+  address: 12/1/2
+  state_address: 12/1/130
+- name: 多功能室空调 开关
+  default_entity_id: switch.knx_multipurpose_room_ac_power
+  unique_id: knx_1634860_power
+  address: 12/1/4
+  state_address: 12/1/132
+number:
+- name: 客厅空调 模式寄存器
+  default_entity_id: number.knx_living_room_ac_mode
+  unique_id: knx_1634857_mode
+  address: 12/2/3
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 9
+  step: 1
+  state_address: 12/2/131
+- name: 客厅空调 风速寄存器
+  default_entity_id: number.knx_living_room_ac_fan_speed
+  unique_id: knx_1634857_fan_speed
+  address: 12/3/3
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 5
+  step: 1
+  state_address: 12/3/131
+- name: 客厅空调 设定温度
+  default_entity_id: number.knx_living_room_ac_target_temp
+  unique_id: knx_1634857_target_temp
+  address: 12/4/3
+  type: temperature
+  mode: box
+  device_class: temperature
+  min: 16
+  max: 30
+  step: 1
+  state_address: 12/4/131
+- name: 餐厅新风 模式寄存器
+  default_entity_id: number.knx_dining_room_fresh_air_mode
+  unique_id: knx_1634851_mode
+  address: 14/2/1
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 10
+  step: 1
+  state_address: 14/2/1
+- name: 餐厅新风 风速寄存器
+  default_entity_id: number.knx_dining_room_fresh_air_fan_speed
+  unique_id: knx_1634851_fan_speed
+  address: 14/3/1
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 5
+  step: 1
+  state_address: 14/3/1
+- name: 餐厅新风 循环寄存器
+  default_entity_id: number.knx_dining_room_fresh_air_cycle
+  unique_id: knx_1634851_cycle
+  address: 14/4/1
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 5
+  step: 1
+  state_address: 14/5/1
+- name: 次卧空调 模式寄存器
+  default_entity_id: number.knx_guest_bedroom_ac_mode
+  unique_id: knx_1634858_mode
+  address: 12/2/5
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 9
+  step: 1
+  state_address: 12/2/133
+- name: 次卧空调 风速寄存器
+  default_entity_id: number.knx_guest_bedroom_ac_fan_speed
+  unique_id: knx_1634858_fan_speed
+  address: 12/3/5
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 5
+  step: 1
+  state_address: 12/3/133
+- name: 次卧空调 设定温度
+  default_entity_id: number.knx_guest_bedroom_ac_target_temp
+  unique_id: knx_1634858_target_temp
+  address: 12/4/5
+  type: temperature
+  mode: box
+  device_class: temperature
+  min: 16
+  max: 30
+  step: 1
+  state_address: 12/4/133
+- name: 主卧空调 模式寄存器
+  default_entity_id: number.knx_master_bedroom_ac_mode
+  unique_id: knx_1634859_mode
+  address: 12/2/2
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 9
+  step: 1
+  state_address: 12/2/130
+- name: 主卧空调 风速寄存器
+  default_entity_id: number.knx_master_bedroom_ac_fan_speed
+  unique_id: knx_1634859_fan_speed
+  address: 12/3/2
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 5
+  step: 1
+  state_address: 12/3/130
+- name: 主卧空调 设定温度
+  default_entity_id: number.knx_master_bedroom_ac_target_temp
+  unique_id: knx_1634859_target_temp
+  address: 12/4/2
+  type: temperature
+  mode: box
+  device_class: temperature
+  min: 16
+  max: 30
+  step: 1
+  state_address: 12/4/130
+- name: 多功能室空调 模式寄存器
+  default_entity_id: number.knx_multipurpose_room_ac_mode
+  unique_id: knx_1634860_mode
+  address: 12/2/4
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 9
+  step: 1
+  state_address: 12/2/132
+- name: 多功能室空调 风速寄存器
+  default_entity_id: number.knx_multipurpose_room_ac_fan_speed
+  unique_id: knx_1634860_fan_speed
+  address: 12/3/4
+  type: 1byte_unsigned
+  mode: box
+  min: 0
+  max: 5
+  step: 1
+  state_address: 12/3/132
+- name: 多功能室空调 设定温度
+  default_entity_id: number.knx_multipurpose_room_ac_target_temp
+  unique_id: knx_1634860_target_temp
+  address: 12/4/4
+  type: temperature
+  mode: box
+  device_class: temperature
+  min: 16
+  max: 30
+  step: 1
+  state_address: 12/4/132
+sensor:
+- name: 客厅空调 回风口室温
+  default_entity_id: sensor.knx_living_room_ac_current_temp
+  unique_id: knx_1634857_current_temp
+  state_address: 12/5/131
+  type: temperature
+  device_class: temperature
+  state_class: measurement
+- name: 客厅空调 故障码
+  default_entity_id: sensor.knx_living_room_ac_error_code
+  unique_id: knx_1634857_error_code
+  state_address: 12/0/131
+  type: 2byte_unsigned
+- name: 餐厅新风 空气质量
+  default_entity_id: sensor.knx_dining_room_fresh_air_quality
+  unique_id: knx_1634851_quality
+  state_address: 6/1/82
+  type: 2byte_float
+- name: 餐厅新风 PM2.5
+  default_entity_id: sensor.knx_dining_room_fresh_air_pm25
+  unique_id: knx_1634851_pm25
+  state_address: 6/1/81
+  type: concentration_ugm3
+  device_class: pm25
+  state_class: measurement
+- name: 餐厅新风 CO2
+  default_entity_id: sensor.knx_dining_room_fresh_air_co2
+  unique_id: knx_1634851_co2
+  state_address: 6/2/81
+  type: ppm
+  device_class: carbon_dioxide
+  state_class: measurement
+- name: 餐厅新风 HCHO
+  default_entity_id: sensor.knx_dining_room_fresh_air_hcho
+  unique_id: knx_1634851_hcho
+  state_address: 6/2/82
+  type: 2byte_float
+- name: 餐厅新风 TVOC
+  default_entity_id: sensor.knx_dining_room_fresh_air_tvoc
+  unique_id: knx_1634851_tvoc
+  state_address: 6/3/81
+  type: 2byte_float
+- name: 餐厅新风 室温
+  default_entity_id: sensor.knx_dining_room_fresh_air_temp
+  unique_id: knx_1634851_temp
+  state_address: 6/5/81
+  type: temperature
+  device_class: temperature
+  state_class: measurement
+- name: 餐厅新风 湿度
+  default_entity_id: sensor.knx_dining_room_fresh_air_humidity
+  unique_id: knx_1634851_humidity
+  state_address: 6/6/81
+  type: humidity
+  device_class: humidity
+  state_class: measurement
+- name: 次卧空调 回风口室温
+  default_entity_id: sensor.knx_guest_bedroom_ac_current_temp
+  unique_id: knx_1634858_current_temp
+  state_address: 12/5/133
+  type: temperature
+  device_class: temperature
+  state_class: measurement
+- name: 次卧空调 故障码
+  default_entity_id: sensor.knx_guest_bedroom_ac_error_code
+  unique_id: knx_1634858_error_code
+  state_address: 12/0/133
+  type: 2byte_unsigned
+- name: 主卧空调 回风口室温
+  default_entity_id: sensor.knx_master_bedroom_ac_current_temp
+  unique_id: knx_1634859_current_temp
+  state_address: 12/5/130
+  type: temperature
+  device_class: temperature
+  state_class: measurement
+- name: 主卧空调 故障码
+  default_entity_id: sensor.knx_master_bedroom_ac_error_code
+  unique_id: knx_1634859_error_code
+  state_address: 12/0/130
+  type: 2byte_unsigned
+- name: 多功能室空调 回风口室温
+  default_entity_id: sensor.knx_multipurpose_room_ac_current_temp
+  unique_id: knx_1634860_current_temp
+  state_address: 12/5/132
+  type: temperature
+  device_class: temperature
+  state_class: measurement
+- name: 多功能室空调 故障码
+  default_entity_id: sensor.knx_multipurpose_room_ac_error_code
+  unique_id: knx_1634860_error_code
+  state_address: 12/0/132
+  type: 2byte_unsigned

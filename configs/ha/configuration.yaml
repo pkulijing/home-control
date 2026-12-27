@@ -1,0 +1,9 @@
+# 由 `uv run home-control sync` 自动生成，接入米家/大模型前可在此基础上扩展
+
+homeassistant:
+  name: 家
+  unit_system: metric
+  time_zone: Asia/Shanghai
+  packages: !include_dir_named 'packages'
+default_config: null
+knx: !include 'knx.yaml'

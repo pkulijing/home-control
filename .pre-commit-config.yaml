@@ -17,5 +17,7 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
+        # Home Assistant configuration.yaml uses custom !include / !include_dir_named tags (validated by check_config).
+        exclude: ^configs/ha/configuration\.yaml$
       - id: check-toml
       - id: check-added-large-files

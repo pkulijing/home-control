@@ -1,0 +1,149 @@
+# 灯光融合实体：未绑定米家蓝牙 Mesh 灯泡前直接控制 KNX 继电器；
+# 绑定后保持 KNX 220V 供电常通电、日常软开关，并在墙面误断电后于下次开灯/调光/调色温时自动合闸恢复供电。
+
+template:
+- light:
+  - name: 玄关筒灯
+    default_entity_id: light.entrance_downlight
+    unique_id: fusion_light_1634822
+    state: '{{ is_state(''switch.knx_entrance_downlight'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_entrance_downlight
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_entrance_downlight
+  - name: 玄关灯带灯
+    default_entity_id: light.entrance_strip_light
+    unique_id: fusion_light_1634830
+    state: '{{ is_state(''switch.knx_entrance_strip_light'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_entrance_strip_light
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_entrance_strip_light
+  - name: 客厅主灯
+    default_entity_id: light.living_room_main_light
+    unique_id: fusion_light_1634831
+    state: '{{ is_state(''switch.knx_living_room_main_light'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_living_room_main_light
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_living_room_main_light
+  - name: 客厅灯带灯
+    default_entity_id: light.living_room_strip_light
+    unique_id: fusion_light_1634832
+    state: '{{ is_state(''switch.knx_living_room_strip_light'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_living_room_strip_light
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_living_room_strip_light
+  - name: 客厅筒灯
+    default_entity_id: light.living_room_downlight
+    unique_id: fusion_light_1634855
+    state: '{{ is_state(''switch.knx_living_room_downlight'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_living_room_downlight
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_living_room_downlight
+  - name: 餐厅主灯
+    default_entity_id: light.dining_room_main_light
+    unique_id: fusion_light_1634833
+    state: '{{ is_state(''switch.knx_dining_room_main_light'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_dining_room_main_light
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_dining_room_main_light
+  - name: 餐厅筒灯
+    default_entity_id: light.dining_room_downlight
+    unique_id: fusion_light_1634852
+    state: '{{ is_state(''switch.knx_dining_room_downlight'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_dining_room_downlight
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_dining_room_downlight
+  - name: 主卧主灯
+    default_entity_id: light.master_bedroom_main_light
+    unique_id: fusion_light_1634837
+    state: '{{ is_state(''switch.knx_master_bedroom_main_light'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_master_bedroom_main_light
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_master_bedroom_main_light
+  - name: 主卧筒灯
+    default_entity_id: light.master_bedroom_downlight
+    unique_id: fusion_light_1634838
+    state: '{{ is_state(''switch.knx_master_bedroom_downlight'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_master_bedroom_downlight
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_master_bedroom_downlight
+  - name: 主卧灯带灯
+    default_entity_id: light.master_bedroom_strip_light
+    unique_id: fusion_light_1634839
+    state: '{{ is_state(''switch.knx_master_bedroom_strip_light'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_master_bedroom_strip_light
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_master_bedroom_strip_light
+  - name: 主卫筒灯
+    default_entity_id: light.master_bathroom_downlight
+    unique_id: fusion_light_1634840
+    state: '{{ is_state(''switch.knx_master_bathroom_downlight'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_master_bathroom_downlight
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_master_bathroom_downlight
+  - name: 主卫灯带灯
+    default_entity_id: light.master_bathroom_strip_light
+    unique_id: fusion_light_1634841
+    state: '{{ is_state(''switch.knx_master_bathroom_strip_light'', ''on'') }}'
+    turn_on:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.knx_master_bathroom_strip_light
+    turn_off:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.knx_master_bathroom_strip_light
