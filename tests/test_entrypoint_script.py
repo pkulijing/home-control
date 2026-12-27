@@ -65,13 +65,22 @@ def test_entrypoint_seeds_empty_config_and_execs_init(tmp_path: Path) -> None:
     ).strip() == "AlexxIT/XiaomiGateway3@v4.3.0"
     assert (cfg_dir / "configuration.yaml").read_text(encoding="utf-8") == "default_config:\n"
     assert (cfg_dir / "knx.yaml").read_text(encoding="utf-8") == "switch: []\n"
-    assert (cfg_dir / "packages" / "light_fusion.yaml").is_file()
-    assert (cfg_dir / "prompts" / "assistant_system_prompt.txt").is_file()
-    assert (cfg_dir / ".ha-gateway-seeded").is_file()
+    assert (cfg_dir / "packages" / "light_fusion.yaml").read_text(
+        encoding="utf-8"
+    ) == "template: []\n"
+    assert (cfg_dir / "prompts" / "assistant_system_prompt.txt").read_text(
+        encoding="utf-8"
+    ) == "prompt\n"
+    assert (cfg_dir / "automations.yaml").read_text(encoding="utf-8") == "[]\n"
+    assert (cfg_dir / "scripts.yaml").read_text(encoding="utf-8") == "{}\n"
+    assert (cfg_dir / "scenes.yaml").read_text(encoding="utf-8") == "[]\n"
+    assert not (cfg_dir / ".ha-gateway-seeded").exists()
     assert args_log.read_text(encoding="utf-8").splitlines() == ["--flag", "value with space"]
 
 
-def test_entrypoint_preserves_user_data_and_upgrades_changed_component(tmp_path: Path) -> None:
+def test_entrypoint_updates_git_managed_configs_while_preserving_runtime_state(
+    tmp_path: Path,
+) -> None:
     opt_dir = tmp_path / "opt"
     cfg_dir = tmp_path / "config"
     args_log = tmp_path / "args.log"
@@ -82,17 +91,32 @@ def test_entrypoint_preserves_user_data_and_upgrades_changed_component(tmp_path:
         {
             "unchanged": "repo/unchanged@v1.0.0",
             "upgraded": "repo/upgraded@v2.0.0",
+            "hacs_managed": "repo/hacs_managed@v1.0.0",
         },
     )
 
-    # Pre-existing runtime state & user customizations.
+    # Pre-existing stale Git-managed files.
+    (cfg_dir / "packages").mkdir(parents=True)
+    (cfg_dir / "prompts").mkdir(parents=True)
+    (cfg_dir / "configuration.yaml").write_text("# stale config\n", encoding="utf-8")
+    (cfg_dir / "knx.yaml").write_text("# stale knx\n", encoding="utf-8")
+    (cfg_dir / "packages" / "light_fusion.yaml").write_text("# stale light\n", encoding="utf-8")
+    (cfg_dir / "prompts" / "assistant_system_prompt.txt").write_text(
+        "# stale prompt\n", encoding="utf-8"
+    )
+
+    # Pre-existing runtime state & user-created files (must never be overwritten).
+    user_pkg = cfg_dir / "packages" / "user_custom.yaml"
+    user_pkg.write_text("# user custom package\n", encoding="utf-8")
     storage = cfg_dir / ".storage"
     storage.mkdir(parents=True)
     storage_file = storage / "core.config_entries"
     storage_file.write_text('{"user": "state"}\n', encoding="utf-8")
-    user_cfg = cfg_dir / "configuration.yaml"
-    user_cfg.write_text("# user customized\n", encoding="utf-8")
-    (cfg_dir / ".ha-gateway-seeded").write_text("seeded\n", encoding="utf-8")
+    db_file = cfg_dir / "home-assistant_v2.db"
+    db_file.write_text("sqlite-binary-stub", encoding="utf-8")
+    (cfg_dir / "automations.yaml").write_text("- id: '1'\n", encoding="utf-8")
+    (cfg_dir / "scripts.yaml").write_text("morning: {}\n", encoding="utf-8")
+    (cfg_dir / "scenes.yaml").write_text("- id: 's1'\n", encoding="utf-8")
 
     unchanged = cfg_dir / "custom_components" / "unchanged"
     unchanged.mkdir(parents=True)
@@ -105,6 +129,11 @@ def test_entrypoint_preserves_user_data_and_upgrades_changed_component(tmp_path:
     (upgraded / ".ha-gateway-version").write_text("repo/upgraded@v1.0.0\n", encoding="utf-8")
     (upgraded / "stale.py").write_text("# stale\n", encoding="utf-8")
 
+    hacs_dir = cfg_dir / "custom_components" / "hacs_managed"
+    hacs_dir.mkdir(parents=True)
+    hacs_marker = hacs_dir / "upgraded_by_hacs.txt"
+    hacs_marker.write_text("v2\n", encoding="utf-8")
+
     env = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "HA_GATEWAY_OPT_DIR": str(opt_dir),
@@ -114,56 +143,35 @@ def test_entrypoint_preserves_user_data_and_upgrades_changed_component(tmp_path:
     res = subprocess.run([str(ENTRYPOINT)], env=env, capture_output=True, text=True, check=False)
 
     assert res.returncode == 0, res.stderr
+    # Git-managed files refreshed from image.
+    assert (cfg_dir / "configuration.yaml").read_text(encoding="utf-8") == "default_config:\n"
+    assert (cfg_dir / "knx.yaml").read_text(encoding="utf-8") == "switch: []\n"
+    assert (cfg_dir / "packages" / "light_fusion.yaml").read_text(
+        encoding="utf-8"
+    ) == "template: []\n"
+    assert (cfg_dir / "prompts" / "assistant_system_prompt.txt").read_text(
+        encoding="utf-8"
+    ) == "prompt\n"
+    # Runtime state & user files preserved intact.
+    assert user_pkg.read_text(encoding="utf-8") == "# user custom package\n"
     assert storage_file.read_text(encoding="utf-8") == '{"user": "state"}\n'
-    assert user_cfg.read_text(encoding="utf-8") == "# user customized\n"
+    assert db_file.read_text(encoding="utf-8") == "sqlite-binary-stub"
+    assert (cfg_dir / "automations.yaml").read_text(encoding="utf-8") == "- id: '1'\n"
+    assert (cfg_dir / "scripts.yaml").read_text(encoding="utf-8") == "morning: {}\n"
+    assert (cfg_dir / "scenes.yaml").read_text(encoding="utf-8") == "- id: 's1'\n"
+    # Components synced only when version marker exists and differs.
     assert sentinel.is_file()
     assert not (upgraded / "stale.py").exists()
     assert (upgraded / ".ha-gateway-version").read_text(encoding="utf-8").strip() == (
         "repo/upgraded@v2.0.0"
     )
+    assert hacs_marker.is_file()
 
 
-def test_entrypoint_does_not_rollback_hacs_component_or_resurrect_deleted_configs(
-    tmp_path: Path,
-) -> None:
+def test_entrypoint_skips_rewrite_when_git_managed_files_identical(tmp_path: Path) -> None:
     opt_dir = tmp_path / "opt"
     cfg_dir = tmp_path / "config"
-    args_log = tmp_path / "args.log"
-    stub_init = _make_stub_init(tmp_path / "stub_init.sh", args_log)
-    _seed_opt_dir(opt_dir, {"hacs_managed": "repo/hacs_managed@v1.0.0"})
-
-    # Simulate an already-seeded config where the user removed knx.yaml and light_fusion.yaml
-    # and upgraded a pre-baked integration via HACS (removing .ha-gateway-version).
-    (cfg_dir / "custom_components" / "hacs_managed").mkdir(parents=True)
-    custom_marker = cfg_dir / "custom_components" / "hacs_managed" / "upgraded_by_hacs.txt"
-    custom_marker.write_text("v2\n", encoding="utf-8")
-    (cfg_dir / ".ha-gateway-seeded").write_text("seeded\n", encoding="utf-8")
-
-    env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-        "HA_GATEWAY_OPT_DIR": str(opt_dir),
-        "HA_CONFIG_DIR": str(cfg_dir),
-        "HA_INIT_BIN": str(stub_init),
-    }
-    res = subprocess.run([str(ENTRYPOINT)], env=env, capture_output=True, text=True, check=False)
-
-    assert res.returncode == 0, res.stderr
-    assert custom_marker.is_file()
-    assert not (cfg_dir / "knx.yaml").exists()
-    assert not (cfg_dir / "packages" / "light_fusion.yaml").exists()
-    assert not (cfg_dir / "prompts" / "assistant_system_prompt.txt").exists()
-
-
-def test_entrypoint_preserves_existing_subconfigs_when_unseeded(tmp_path: Path) -> None:
-    opt_dir = tmp_path / "opt"
-    cfg_dir = tmp_path / "config"
-    (cfg_dir / "packages").mkdir(parents=True)
-    (cfg_dir / "prompts").mkdir(parents=True)
-    (cfg_dir / "knx.yaml").write_text("# user knx\n", encoding="utf-8")
-    (cfg_dir / "packages" / "light_fusion.yaml").write_text("# user lights\n", encoding="utf-8")
-    (cfg_dir / "prompts" / "assistant_system_prompt.txt").write_text(
-        "# user prompt\n", encoding="utf-8"
-    )
+    cfg_dir.mkdir()
     args_log = tmp_path / "args.log"
     stub_init = _make_stub_init(tmp_path / "stub_init.sh", args_log)
     _seed_opt_dir(opt_dir, {})
@@ -174,17 +182,53 @@ def test_entrypoint_preserves_existing_subconfigs_when_unseeded(tmp_path: Path) 
         "HA_CONFIG_DIR": str(cfg_dir),
         "HA_INIT_BIN": str(stub_init),
     }
-    res = subprocess.run([str(ENTRYPOINT)], env=env, capture_output=True, text=True, check=False)
+    res1 = subprocess.run([str(ENTRYPOINT)], env=env, capture_output=True, text=True, check=False)
+    assert res1.returncode == 0, res1.stderr
 
-    assert res.returncode == 0, res.stderr
-    assert (cfg_dir / "knx.yaml").read_text(encoding="utf-8") == "# user knx\n"
-    assert (cfg_dir / "packages" / "light_fusion.yaml").read_text(encoding="utf-8") == (
-        "# user lights\n"
-    )
-    assert (cfg_dir / "prompts" / "assistant_system_prompt.txt").read_text(encoding="utf-8") == (
-        "# user prompt\n"
-    )
-    assert (cfg_dir / ".ha-gateway-seeded").is_file()
+    knx_path = cfg_dir / "knx.yaml"
+    before_stat = knx_path.stat()
+
+    res2 = subprocess.run([str(ENTRYPOINT)], env=env, capture_output=True, text=True, check=False)
+    assert res2.returncode == 0, res2.stderr
+    after_stat = knx_path.stat()
+    assert after_stat.st_ino == before_stat.st_ino
+    assert after_stat.st_mtime_ns == before_stat.st_mtime_ns
+    assert knx_path.read_text(encoding="utf-8") == "switch: []\n"
+
+
+def test_entrypoint_prunes_removed_managed_files_while_keeping_user_files(
+    tmp_path: Path,
+) -> None:
+    opt_dir = tmp_path / "opt"
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    args_log = tmp_path / "args.log"
+    stub_init = _make_stub_init(tmp_path / "stub_init.sh", args_log)
+    _seed_opt_dir(opt_dir, {})
+    removed_pkg = opt_dir / "default_config" / "packages" / "old_managed.yaml"
+    removed_pkg.write_text("template: []\n", encoding="utf-8")
+
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HA_GATEWAY_OPT_DIR": str(opt_dir),
+        "HA_CONFIG_DIR": str(cfg_dir),
+        "HA_INIT_BIN": str(stub_init),
+    }
+    res1 = subprocess.run([str(ENTRYPOINT)], env=env, capture_output=True, text=True, check=False)
+    assert res1.returncode == 0, res1.stderr
+    assert (cfg_dir / "packages" / "old_managed.yaml").is_file()
+
+    # User creates a custom package alongside managed files.
+    user_pkg = cfg_dir / "packages" / "user_custom.yaml"
+    user_pkg.write_text("# keep me\n", encoding="utf-8")
+
+    # Next image version removes old_managed.yaml from default_config.
+    removed_pkg.unlink()
+    res2 = subprocess.run([str(ENTRYPOINT)], env=env, capture_output=True, text=True, check=False)
+    assert res2.returncode == 0, res2.stderr
+    assert not (cfg_dir / "packages" / "old_managed.yaml").exists()
+    assert (cfg_dir / "packages" / "light_fusion.yaml").is_file()
+    assert user_pkg.read_text(encoding="utf-8") == "# keep me\n"
 
 
 def test_entrypoint_fails_when_init_binary_missing(tmp_path: Path) -> None:

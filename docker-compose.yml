@@ -1,0 +1,13 @@
+# 面向本机调试与源码构建（不含任何生产密钥）。
+# 极空间 NAS 生产部署（阿里云 ACR 公开镜像 + Watchtower 自动更新）Compose YAML 见 README.md。
+services:
+  ha-gateway:
+    build: .
+    container_name: ha-gateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HA_PORT:-8123}:8123"
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./config:/config

@@ -174,6 +174,9 @@ def test_generate_ha_configs_default_unbound_entities(tmp_path: Path) -> None:
     cfg = _load_yaml(tmp_path / "configuration.yaml")
     assert cfg["knx"] == "!include knx.yaml"
     assert cfg["homeassistant"]["packages"] == "!include_dir_named packages"
+    assert cfg["automation"] == "!include automations.yaml"
+    assert cfg["script"] == "!include scripts.yaml"
+    assert cfg["scene"] == "!include scenes.yaml"
 
     knx = _load_yaml(tmp_path / "knx.yaml")
     switch_addrs = {sw["address"]: sw for sw in knx["switch"]}

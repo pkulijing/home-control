@@ -6,12 +6,16 @@ config_dir="${HA_CONFIG_DIR:-/config}"
 init_bin="${HA_INIT_BIN:-/init}"
 
 active_tmp=""
+active_manifest=""
 active_bak=""
 active_dst=""
 
 cleanup() {
     if [ -n "${active_tmp}" ] && [ -e "${active_tmp}" ]; then
         rm -rf "${active_tmp}"
+    fi
+    if [ -n "${active_manifest}" ] && [ -e "${active_manifest}" ]; then
+        rm -f "${active_manifest}"
     fi
     if [ -n "${active_bak}" ] && [ -e "${active_bak}" ] && [ -n "${active_dst}" ] && [ ! -e "${active_dst}" ]; then
         mv "${active_bak}" "${active_dst}" || true
@@ -24,14 +28,35 @@ trap 'exit 143' TERM
 copy_file_atomic() {
     src_file="$1"
     dst_file="$2"
-    tmp_file="${dst_file}.tmp.$$"
+    tmp_file="$(mktemp "${dst_file}.tmp.XXXXXX")"
     active_tmp="${tmp_file}"
     active_bak=""
     active_dst=""
-    rm -rf "${tmp_file}"
     cp "${src_file}" "${tmp_file}"
     mv "${tmp_file}" "${dst_file}"
     active_tmp=""
+}
+
+sync_file_if_changed() {
+    src_file="$1"
+    dst_file="$2"
+    if [ ! -f "${dst_file}" ] || ! cmp -s "${src_file}" "${dst_file}"; then
+        copy_file_atomic "${src_file}" "${dst_file}"
+    fi
+}
+
+seed_file_if_missing() {
+    dst_file="$1"
+    default_content="$2"
+    if [ ! -e "${dst_file}" ]; then
+        tmp_file="$(mktemp "${dst_file}.tmp.XXXXXX")"
+        active_tmp="${tmp_file}"
+        active_bak=""
+        active_dst=""
+        printf '%s\n' "${default_content}" > "${tmp_file}"
+        mv "${tmp_file}" "${dst_file}"
+        active_tmp=""
+    fi
 }
 
 mkdir -p "${config_dir}/custom_components"
@@ -81,17 +106,22 @@ if [ -d "${opt_dir}/custom_components" ]; then
     done
 fi
 
-# Seed default Home Assistant configs once (guarded by .ha-gateway-seeded) using atomic rename.
+# Tiered /config sync:
+# 1) Git-managed declarative files are refreshed on every boot when content changes,
+#    and previously managed packages/prompts removed from the image are pruned via manifest.
+# 2) HA runtime/UI files (.storage/, DB, user packages, automations/scripts/scenes) are never overwritten.
 default_cfg_dir="${opt_dir}/default_config"
-seed_marker="${config_dir}/.ha-gateway-seeded"
-if [ -d "${default_cfg_dir}" ] && [ ! -f "${seed_marker}" ]; then
-    if [ -f "${default_cfg_dir}/configuration.yaml" ] && [ ! -f "${config_dir}/configuration.yaml" ]; then
-        copy_file_atomic "${default_cfg_dir}/configuration.yaml" "${config_dir}/configuration.yaml"
-    fi
+if [ -d "${default_cfg_dir}" ]; then
+    for fname in configuration.yaml knx.yaml; do
+        if [ -f "${default_cfg_dir}/${fname}" ]; then
+            sync_file_if_changed "${default_cfg_dir}/${fname}" "${config_dir}/${fname}"
+        fi
+    done
 
-    if [ -f "${default_cfg_dir}/knx.yaml" ] && [ ! -f "${config_dir}/knx.yaml" ]; then
-        copy_file_atomic "${default_cfg_dir}/knx.yaml" "${config_dir}/knx.yaml"
-    fi
+    manifest_file="${config_dir}/.ha-gateway-managed-files"
+    new_manifest="$(mktemp "${manifest_file}.tmp.XXXXXX")"
+    active_manifest="${new_manifest}"
+    : > "${new_manifest}"
 
     for sub in packages prompts; do
         if [ -d "${default_cfg_dir}/${sub}" ]; then
@@ -99,19 +129,41 @@ if [ -d "${default_cfg_dir}" ] && [ ! -f "${seed_marker}" ]; then
             for src_file in "${default_cfg_dir}/${sub}"/*; do
                 [ -f "${src_file}" ] || continue
                 fname="$(basename "${src_file}")"
-                if [ ! -f "${config_dir}/${sub}/${fname}" ]; then
-                    copy_file_atomic "${src_file}" "${config_dir}/${sub}/${fname}"
-                fi
+                rel_path="${sub}/${fname}"
+                printf '%s\n' "${rel_path}" >> "${new_manifest}"
+                sync_file_if_changed "${src_file}" "${config_dir}/${rel_path}"
             done
         fi
     done
 
-    tmp_marker="${seed_marker}.tmp.$$"
-    active_tmp="${tmp_marker}"
-    printf 'seeded\n' > "${tmp_marker}"
-    mv "${tmp_marker}" "${seed_marker}"
-    active_tmp=""
+    LC_ALL=C sort -u "${new_manifest}" -o "${new_manifest}"
+
+    if [ -f "${manifest_file}" ]; then
+        while IFS= read -r prev_rel; do
+            case "${prev_rel}" in
+                packages/*|prompts/*)
+                    case "${prev_rel}" in
+                        *..*|*/*/*) continue ;;
+                    esac
+                    if ! LC_ALL=C grep -Fxq -- "${prev_rel}" "${new_manifest}"; then
+                        rm -f "${config_dir}/${prev_rel}"
+                    fi
+                    ;;
+            esac
+        done < "${manifest_file}"
+    fi
+
+    if [ ! -f "${manifest_file}" ] || ! cmp -s "${new_manifest}" "${manifest_file}"; then
+        mv "${new_manifest}" "${manifest_file}"
+    else
+        rm -f "${new_manifest}"
+    fi
+    active_manifest=""
 fi
+
+seed_file_if_missing "${config_dir}/automations.yaml" "[]"
+seed_file_if_missing "${config_dir}/scripts.yaml" "{}"
+seed_file_if_missing "${config_dir}/scenes.yaml" "[]"
 
 if [ ! -x "${init_bin}" ]; then
     echo "error: HA init binary is not executable: ${init_bin}" >&2

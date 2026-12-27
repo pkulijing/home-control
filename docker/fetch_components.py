@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch pinned Home Assistant custom integrations into docker/.build-cache/."""
+"""Fetch pinned Home Assistant custom integrations into --output-dir (default: docker/.build-cache/)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -55,6 +56,8 @@ COMPONENTS: tuple[ComponentSpec, ...] = (
 )
 
 CACHE_DIR = Path(__file__).resolve().parent / ".build-cache"
+_DOWNLOAD_ATTEMPTS = 3
+_RETRY_DELAY_SECONDS = 2.0
 
 
 def _download_zip(spec: ComponentSpec, dest_zip: Path) -> None:
@@ -63,32 +66,39 @@ def _download_zip(spec: ComponentSpec, dest_zip: Path) -> None:
     else:
         url = f"https://github.com/{spec.repo}/archive/refs/tags/{spec.tag}.zip"
 
-    req = urllib.request.Request(url, headers={"User-Agent": "home-control-builder"})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp, dest_zip.open("wb") as out:
-            shutil.copyfileobj(resp, out)
-        return
-    except Exception:
-        if spec.asset:
-            subprocess.run(
-                [
-                    "gh",
-                    "release",
-                    "download",
-                    spec.tag,
-                    "--repo",
-                    spec.repo,
-                    "--pattern",
-                    spec.asset,
-                    "--output",
-                    str(dest_zip),
-                    "--clobber",
-                ],
-                check=True,
-                timeout=120,
-            )
+    last_exc: Exception | None = None
+    for attempt in range(1, _DOWNLOAD_ATTEMPTS + 1):
+        req = urllib.request.Request(url, headers={"User-Agent": "home-control-builder"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp, dest_zip.open("wb") as out:
+                shutil.copyfileobj(resp, out)
             return
-        raise
+        except Exception as exc:
+            last_exc = exc
+            if attempt < _DOWNLOAD_ATTEMPTS and _RETRY_DELAY_SECONDS > 0:
+                time.sleep(_RETRY_DELAY_SECONDS)
+
+    if spec.asset and shutil.which("gh") is not None:
+        subprocess.run(
+            [
+                "gh",
+                "release",
+                "download",
+                spec.tag,
+                "--repo",
+                spec.repo,
+                "--pattern",
+                spec.asset,
+                "--output",
+                str(dest_zip),
+                "--clobber",
+            ],
+            check=True,
+            timeout=120,
+        )
+        return
+    assert last_exc is not None
+    raise last_exc
 
 
 def _manifest_matches_domain(manifest_path: Path, domain: str) -> dict[str, object] | None:
@@ -162,13 +172,20 @@ def _write_atomic(path: Path, content: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fetch pinned HA custom integrations")
     parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=CACHE_DIR,
+        help="Output directory for custom_components/ and requirements.txt",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Re-download all integrations even if matching version is cached",
     )
     args = parser.parse_args()
 
-    custom_dir = CACHE_DIR / "custom_components"
+    output_dir = args.output_dir.resolve()
+    custom_dir = output_dir / "custom_components"
     custom_dir.mkdir(parents=True, exist_ok=True)
 
     requirements: dict[str, None] = {}
@@ -209,7 +226,7 @@ def main() -> None:
                 for req in raw_reqs:
                     requirements[str(req)] = None
 
-    req_file = CACHE_DIR / "requirements.txt"
+    req_file = output_dir / "requirements.txt"
     req_lines = list(requirements.keys())
     _write_atomic(req_file, "\n".join(req_lines) + "\n")
     print(f"Ready: {reused} cached, {fetched} downloaded -> {custom_dir}")

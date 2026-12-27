@@ -1,0 +1,42 @@
+# 版本控制、CI 与编辑器
+.git/
+.gitignore
+.gitattributes
+.github/
+.pre-commit-config.yaml
+.vscode/
+.idea/
+
+# 环境变量、密钥与本地运行时数据
+.env
+.env.*
+*.local.env
+**/.env
+**/.env.*
+config/
+docker/.build-cache/
+
+# Python 虚拟环境、源码、测试与文档（构建仅需 configs/ha 与 docker/ 同步脚本）
+.venv/
+venv/
+src/
+tests/
+docs/
+configs/deepsmart_snapshot.json
+pyproject.toml
+uv.lock
+README.md
+AGENTS.md
+CLAUDE.md
+docker-compose*.yml
+
+# 缓存与临时文件
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.DS_Store

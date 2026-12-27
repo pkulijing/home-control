@@ -1,4 +1,5 @@
-# 由 `uv run home-control sync` 自动生成，接入米家/大模型前可在此基础上扩展
+# 由 `uv run home-control generate|sync` 自动生成并由镜像分层同步托管；
+# 每次容器启动都会按仓库版本刷新，自定义扩展请改生成器或新建独立 packages/*.yaml
 
 homeassistant:
   name: 家
@@ -7,3 +8,6 @@ homeassistant:
   packages: !include_dir_named 'packages'
 default_config: null
 knx: !include 'knx.yaml'
+automation: !include 'automations.yaml'
+script: !include 'scripts.yaml'
+scene: !include 'scenes.yaml'

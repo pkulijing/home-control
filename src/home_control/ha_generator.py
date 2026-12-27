@@ -148,7 +148,11 @@ def _dict_jinja_literal(mapping: dict[Any, Any]) -> str:
 
 
 class HaConfigGenerator:
-    """从 DeepSmartSnapshot 生成可直接通过 HA check_config 的配置目录。"""
+    """从 DeepSmartSnapshot 生成 Home Assistant 声明式配置目录。
+
+    注意：automations.yaml / scripts.yaml / scenes.yaml 属于运行时 UI 文件，
+    不在此目录生成，而由容器入口 docker/ha-gateway-entrypoint.sh 首次启动时按需初始化。
+    """
 
     def __init__(self, bindings: EntityBindings | None = None) -> None:
         self._bindings = bindings or EntityBindings()
@@ -196,11 +200,17 @@ class HaConfigGenerator:
             },
             "default_config": None,
             "knx": _RawYamlTag("!include", "knx.yaml"),
+            "automation": _RawYamlTag("!include", "automations.yaml"),
+            "script": _RawYamlTag("!include", "scripts.yaml"),
+            "scene": _RawYamlTag("!include", "scenes.yaml"),
         }
         (output_dir / "configuration.yaml").write_text(
             _dump_yaml(
                 configuration,
-                header="# 由 `uv run home-control sync` 自动生成，接入米家/大模型前可在此基础上扩展",
+                header=(
+                    "# 由 `uv run home-control generate|sync` 自动生成并由镜像分层同步托管；\n"
+                    "# 每次容器启动都会按仓库版本刷新，自定义扩展请改生成器或新建独立 packages/*.yaml"
+                ),
             ),
             encoding="utf-8",
         )

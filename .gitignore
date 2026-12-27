@@ -31,6 +31,9 @@ htmlcov/
 .env.local
 *.local.env
 
+# 本地 Docker Compose 运行时数据
+/config/
+
 # Editors / OS
 .idea/
 *.swp
