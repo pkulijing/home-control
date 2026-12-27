@@ -104,7 +104,8 @@ jobs:
           context: .
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64
-          push: true
+          # Upstream home-assistant base layers use OCI zstd; Aliyun Personal ACR requires Docker v2 gzip.
+          outputs: type=registry,oci-mediatypes=false,compression=gzip,force-compression=true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           provenance: false
