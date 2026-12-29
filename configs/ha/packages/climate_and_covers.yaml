@@ -110,7 +110,8 @@ template:
       ''on'') else none) }}'
     fan_mode: '{{ {0: ''auto'', 1: ''low'', 3: ''medium'', 5: ''high''}.get(states(''number.knx_living_room_ac_fan_speed'')
       | int(-1), ''auto'') }}'
-    current_temperature: '{{ states(''sensor.knx_living_room_ac_current_temp'') | float(none) }}'
+    current_temperature: '{% set m = states(''sensor.miaomiaoc_cn_blt_3_186m6dscglo00_t6_temperature_p_3_1001'') %}{{ m |
+      float if is_number(m) else (states(''sensor.knx_living_room_ac_current_temp'') | float(none)) }}'
     target_temperature: '{{ states(''number.knx_living_room_ac_target_temp'') | float(24) }}'
     set_hvac_mode:
     - choose:
@@ -156,7 +157,8 @@ template:
       ''on'') else none) }}'
     fan_mode: '{{ {0: ''auto'', 1: ''low'', 3: ''medium'', 5: ''high''}.get(states(''number.knx_guest_bedroom_ac_fan_speed'')
       | int(-1), ''auto'') }}'
-    current_temperature: '{{ states(''sensor.knx_guest_bedroom_ac_current_temp'') | float(none) }}'
+    current_temperature: '{% set m = states(''sensor.miaomiaoc_cn_blt_3_1kd2dtb944g01_t2_temperature_p_2_1'') %}{{ m | float
+      if is_number(m) else (states(''sensor.knx_guest_bedroom_ac_current_temp'') | float(none)) }}'
     target_temperature: '{{ states(''number.knx_guest_bedroom_ac_target_temp'') | float(24) }}'
     set_hvac_mode:
     - choose:
@@ -202,7 +204,8 @@ template:
       ''on'') else none) }}'
     fan_mode: '{{ {0: ''auto'', 1: ''low'', 3: ''medium'', 5: ''high''}.get(states(''number.knx_master_bedroom_ac_fan_speed'')
       | int(-1), ''auto'') }}'
-    current_temperature: '{{ states(''sensor.knx_master_bedroom_ac_current_temp'') | float(none) }}'
+    current_temperature: '{% set m = states(''sensor.miaomiaoc_cn_blt_3_1gjjaf5mckg00_t2_temperature_p_2_1'') %}{{ m | float
+      if is_number(m) else (states(''sensor.knx_master_bedroom_ac_current_temp'') | float(none)) }}'
     target_temperature: '{{ states(''number.knx_master_bedroom_ac_target_temp'') | float(24) }}'
     set_hvac_mode:
     - choose:
@@ -248,7 +251,8 @@ template:
       if is_state(''switch.knx_multipurpose_room_ac_power'', ''on'') else none) }}'
     fan_mode: '{{ {0: ''auto'', 1: ''low'', 3: ''medium'', 5: ''high''}.get(states(''number.knx_multipurpose_room_ac_fan_speed'')
       | int(-1), ''auto'') }}'
-    current_temperature: '{{ states(''sensor.knx_multipurpose_room_ac_current_temp'') | float(none) }}'
+    current_temperature: '{% set m = states(''sensor.miaomiaoc_cn_blt_3_1gjj891904k01_t2_temperature_p_2_1'') %}{{ m | float
+      if is_number(m) else (states(''sensor.knx_multipurpose_room_ac_current_temp'') | float(none)) }}'
     target_temperature: '{{ states(''number.knx_multipurpose_room_ac_target_temp'') | float(24) }}'
     set_hvac_mode:
     - choose:

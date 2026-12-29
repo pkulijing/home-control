@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -64,16 +66,82 @@ FRESH_AIR_SENSORS: tuple[tuple[str, str, str, str | None, str | None], ...] = (
 )
 
 
+def _validate_non_empty_entity_id(value: Any, context: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{context} must be a non-empty string, got {value!r}")
+    return value.strip()
+
+
+def _normalize_bulb_target(value: Any, context: str) -> tuple[str, ...]:
+    if isinstance(value, str):
+        return (_validate_non_empty_entity_id(value, context),)
+    if isinstance(value, Sequence) and not isinstance(value, (bytes, bytearray)):
+        bulbs = tuple(
+            _validate_non_empty_entity_id(item, f"{context}[{idx}]")
+            for idx, item in enumerate(value)
+        )
+        if not bulbs:
+            raise ValueError(f"{context} must not be empty")
+        return bulbs
+    raise ValueError(f"{context} must be a string or list of strings, got {type(value).__name__}")
+
+
 @dataclass(frozen=True)
 class EntityBindings:
     """可选的米家实体绑定（用于灯光软开关自愈和房间真实室温替换）。"""
 
-    mijia_lights: dict[str, str] = field(default_factory=dict)
-    room_temp_sensors: dict[str, str] = field(default_factory=dict)
+    mijia_lights: Mapping[str, str | Sequence[str]] = field(default_factory=dict)
+    room_temp_sensors: Mapping[str, str] = field(default_factory=dict)
+
+    def normalized_bulbs(self, device_id: int | str) -> tuple[str, ...]:
+        raw = self.mijia_lights.get(str(device_id))
+        if raw is None:
+            return ()
+        return _normalize_bulb_target(raw, f"mijia_lights[{device_id!r}]")
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> EntityBindings:
+        if not isinstance(data, Mapping):
+            raise ValueError("Entity bindings JSON root must be an object")
+
+        allowed_keys = {"mijia_lights", "room_temp_sensors"}
+        unknown_keys = sorted(str(k) for k in data if k not in allowed_keys)
+        if unknown_keys:
+            raise ValueError(f"Unknown top-level key(s) in entity bindings: {unknown_keys}")
+
+        raw_lights = data.get("mijia_lights", {})
+        if not isinstance(raw_lights, Mapping):
+            raise ValueError("mijia_lights must be an object mapping device_id to entity_id(s)")
+        lights: dict[str, str | tuple[str, ...]] = {}
+        for dev_id, target in raw_lights.items():
+            key = _validate_non_empty_entity_id(str(dev_id), "mijia_lights key")
+            normalized = _normalize_bulb_target(target, f"mijia_lights[{key!r}]")
+            lights[key] = normalized[0] if len(normalized) == 1 else normalized
+
+        raw_temps = data.get("room_temp_sensors", {})
+        if not isinstance(raw_temps, Mapping):
+            raise ValueError(
+                "room_temp_sensors must be an object mapping room_id to sensor entity_id"
+            )
+        temps: dict[str, str] = {}
+        for room_id, sensor_id in raw_temps.items():
+            key = _validate_non_empty_entity_id(str(room_id), "room_temp_sensors key")
+            temps[key] = _validate_non_empty_entity_id(sensor_id, f"room_temp_sensors[{key!r}]")
+
+        return cls(mijia_lights=lights, room_temp_sensors=temps)
+
+
+def load_entity_bindings(path: Path) -> EntityBindings:
+    """从 JSON 文件加载米家实体绑定；文件不存在时直接抛 FileNotFoundError。"""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return EntityBindings.from_dict(data)
 
 
 class _HaYamlDumper(yaml.SafeDumper):
     """输出保留 !include 标签和可读缩进的 HA YAML。"""
+
+    def ignore_aliases(self, data: Any) -> bool:
+        return True
 
 
 class _RawYamlTag:
@@ -284,8 +352,8 @@ class HaConfigGenerator:
         if recv_cmd is not None:
             sw["state_address"] = recv_cmd.address
 
-        mijia_bulb = self._bindings.mijia_lights.get(str(dev.id))
-        if not mijia_bulb:
+        bulbs = self._bindings.normalized_bulbs(dev.id)
+        if not bulbs:
             light: dict[str, Any] = {
                 "name": _friendly_name(dev),
                 "default_entity_id": f"light.{slug}",
@@ -306,6 +374,9 @@ class HaConfigGenerator:
             }
             return sw, light
 
+        target_entity: str | list[str] = bulbs[0] if len(bulbs) == 1 else list(bulbs)
+        first_bulb = bulbs[0]
+        wait_all_ready = " and ".join(f"not is_state('{b}', 'unavailable')" for b in bulbs)
         ensure_power_on = [
             {
                 "if": [
@@ -320,48 +391,100 @@ class HaConfigGenerator:
                         "action": "switch.turn_on",
                         "target": {"entity_id": power_entity},
                     },
-                    {"delay": {"milliseconds": 1200}},
+                    {"delay": {"milliseconds": 1500}},
+                    {
+                        "wait_template": f"{{{{ {wait_all_ready} }}}}",
+                        "timeout": "00:00:04",
+                        "continue_on_error": True,
+                    },
                 ],
             }
         ]
+        if len(bulbs) == 1:
+            state_tpl = (
+                f"{{{{ is_state('{power_entity}', 'on') and is_state('{first_bulb}', 'on') }}}}"
+            )
+            level_tpl = f"{{{{ state_attr('{first_bulb}', 'brightness') | int(0) }}}}"
+            temp_tpl = (
+                f"{{% set k = state_attr('{first_bulb}', 'color_temp_kelvin') %}}"
+                "{{ ([3000, [k | int, 6400] | min] | max) if k is number else none }}"
+            )
+        else:
+            or_on = " or ".join(f"is_state('{b}', 'on')" for b in bulbs)
+            b_list = ", ".join(f"state_attr('{b}', 'brightness')" for b in bulbs)
+            k_list = ", ".join(f"state_attr('{b}', 'color_temp_kelvin')" for b in bulbs)
+            state_tpl = f"{{{{ is_state('{power_entity}', 'on') and ({or_on}) }}}}"
+            level_tpl = (
+                f"{{% set bs = [{b_list}] | select('number') | list %}}"
+                "{{ (bs | max | int) if bs else 0 }}"
+            )
+            temp_tpl = (
+                f"{{% set ks = [{k_list}] | select('number') | list %}}"
+                "{{ ([3000, [(ks[0] | int), 6400] | min] | max) if ks else none }}"
+            )
+
         light = {
             "name": _friendly_name(dev),
             "default_entity_id": f"light.{slug}",
             "unique_id": f"fusion_light_{dev.id}",
-            "state": (
-                f"{{{{ is_state('{power_entity}', 'on') and is_state('{mijia_bulb}', 'on') }}}}"
-            ),
-            "level": f"{{{{ state_attr('{mijia_bulb}', 'brightness') | int(0) }}}}",
-            "temperature_kelvin": f"{{{{ state_attr('{mijia_bulb}', 'color_temp_kelvin') }}}}",
-            "min_kelvin": 2700,
-            "max_kelvin": 6500,
+            "state": state_tpl,
+            "level": level_tpl,
+            "temperature_kelvin": temp_tpl,
+            "min_kelvin": 3000,
+            "max_kelvin": 6400,
             "turn_on": [
                 *ensure_power_on,
                 {
                     "action": "light.turn_on",
-                    "target": {"entity_id": mijia_bulb},
+                    "target": {"entity_id": target_entity},
                 },
             ],
             "turn_off": [
                 {
                     "action": "light.turn_off",
-                    "target": {"entity_id": mijia_bulb},
+                    "target": {"entity_id": target_entity},
                 }
             ],
             "set_level": [
                 *ensure_power_on,
                 {
                     "action": "light.turn_on",
-                    "target": {"entity_id": mijia_bulb},
+                    "target": {"entity_id": target_entity},
                     "data": {"brightness": "{{ brightness }}"},
                 },
             ],
             "set_temperature": [
                 *ensure_power_on,
                 {
-                    "action": "light.turn_on",
-                    "target": {"entity_id": mijia_bulb},
-                    "data": {"color_temp_kelvin": "{{ color_temp_kelvin }}"},
+                    "choose": [
+                        {
+                            "conditions": [
+                                {
+                                    "condition": "template",
+                                    "value_template": (
+                                        "{{ brightness is defined and brightness is not none }}"
+                                    ),
+                                }
+                            ],
+                            "sequence": [
+                                {
+                                    "action": "light.turn_on",
+                                    "target": {"entity_id": target_entity},
+                                    "data": {
+                                        "color_temp_kelvin": "{{ color_temp_kelvin }}",
+                                        "brightness": "{{ brightness }}",
+                                    },
+                                }
+                            ],
+                        }
+                    ],
+                    "default": [
+                        {
+                            "action": "light.turn_on",
+                            "target": {"entity_id": target_entity},
+                            "data": {"color_temp_kelvin": "{{ color_temp_kelvin }}"},
+                        }
+                    ],
                 },
             ],
         }
@@ -801,16 +924,42 @@ class HaConfigGenerator:
     def _build_assistant_prompt(self, snapshot: DeepSmartSnapshot) -> str:
         room_lines: list[str] = []
         for room in snapshot.rooms:
+            room_label = "多功能室（书房）" if room.name == "多功能室" else room.name
             names = [_friendly_name(d) for d in snapshot.devices if d.room_id == room.id]
-            room_lines.append(f"- {room.name}：{'、'.join(names)}")
+            room_lines.append(f"- {room_label}：{'、'.join(names)}")
         joined_rooms = "\n".join(room_lines)
         return (
-            "你是运行在 Home Assistant 中的全屋智能家居管家，请用简练、自然的简体中文回复与执行指令。\n\n"
+            "你是运行在 Home Assistant 中的全屋智能家居管家，请用简练、自然的简体中文回复与执行指令。\n"
+            "当前时间：{{ now().strftime('%Y-%m-%d %H:%M (%A)') }}\n\n"
             "## 房屋区域与主要设备\n"
             f"{joined_rooms}\n\n"
+            "## 当前可用实体与实时状态\n"
+            "```csv\n"
+            "entity_id,area,name,state,detail,aliases\n"
+            "{% for entity in exposed_entities %}\n"
+            "{% set eid = entity.entity_id -%}\n"
+            "{% set dom = eid.split('.')[0] -%}\n"
+            "{% set area = area_name(eid) or '' -%}\n"
+            "{% set detail = '' -%}\n"
+            "{% if dom == 'climate' -%}\n"
+            "{% set cur = state_attr(eid, 'current_temperature') -%}\n"
+            "{% set tgt = state_attr(eid, 'temperature') -%}\n"
+            "{% set fan = state_attr(eid, 'fan_mode') -%}\n"
+            "{% set detail = 'cur=' ~ (cur if cur is not none else '?') ~ '°C;target=' ~ (tgt if tgt is not none else '?') ~ '°C;fan=' ~ (fan if fan is not none else '?') -%}\n"
+            "{% elif dom == 'light' and entity.state == 'on' -%}\n"
+            "{% set bri = state_attr(eid, 'brightness') -%}\n"
+            "{% set kel = state_attr(eid, 'color_temp_kelvin') -%}\n"
+            "{% set detail = 'bri=' ~ (bri if bri is not none else '?') ~ ';kelvin=' ~ (kel if kel is not none else '?') -%}\n"
+            "{% elif dom == 'sensor' -%}\n"
+            "{% set unit = state_attr(eid, 'unit_of_measurement') -%}\n"
+            "{% set detail = unit if unit is not none else '' -%}\n"
+            "{% endif -%}\n"
+            "{{ eid }},{{ area }},{{ entity.name }},{{ entity.state }},{{ detail }},{{ entity.aliases | join('/') }}\n"
+            "{% endfor %}\n"
+            "```\n\n"
             "## 操作原则\n"
-            "1. 仅操作上层语义实体（light.* / cover.* / climate.* / fan.*），不要直接操作任何名称或 entity_id 含 knx_ 的底层供电或寄存器实体，避免误断智能灯泡供电。\n"
-            "2. 用户表达模糊感受（如“有点热”“准备睡觉”“客厅暗一点”）时，结合所在房间当前温湿度传感器读数与灯光状态主动完成联动控制，并一句话告知已做调整。\n"
-            "3. 同一房间若存在米家温湿度计与空调回风口温度，优先引用米家温湿度计作为体感温度。\n"
-            "4. 若未指明房间且存在歧义，简洁追问确认目标房间。\n"
+            "1. 对明确的设备控制指令，直接调用 `execute_services` 工具立即执行，不要先反问确认；仅查询状态时不调用 `execute_services`，直接根据上方表格回答。\n"
+            "2. 仅操作上层语义实体（`light.*` / `cover.*` / `climate.*` / `fan.*` / `humidifier.*`），绝不操作任何名称或 entity_id 含 `knx_` 的底层供电或寄存器实体，避免误断智能灯泡供电。\n"
+            "3. 用户说“书房空调”时对应 `climate.multipurpose_room_ac`（多功能室空调）；查询室温或做温控联动时，优先使用各房间米家温湿度计的真实体感温度（各空调 `current_temperature` 已融合对应米家温度计）。\n"
+            "4. 仅在用户未指明房间且确实存在歧义时，才用一句话简洁追问确认目标房间。\n"
         )

@@ -8,6 +8,7 @@
 
 - `src/home_control/`：DeepSmart 只读导出客户端、`.env.local` 加载器、Home Assistant `2026.12.3` 配置生成器与 CLI（`uv run home-control export|generate|sync`）。
 - `configs/deepsmart_snapshot.json`：从局域网 DeepSmart 网关导出的 6 个房间、21 个设备（12 灯 / 4 窗帘 / 4 空调 / 1 新风）与 5 个 `.dat` 驱动映射快照（不含密码、cookie、序列号与 MAC）。
+- `configs/entity_bindings.json`：可选的米家蓝牙 Mesh 灯泡/灯组与房间温湿度计绑定表（`generate|sync` 默认读取，用于灯光软开关自愈与空调室温替换）。
 - `configs/ha/`：自动生成的 Home Assistant 声明式配置（`configuration.yaml`、`knx.yaml`、`packages/light_fusion.yaml`、`packages/climate_and_covers.yaml`、`prompts/assistant_system_prompt.txt`）。
 - `Dockerfile` / `.dockerignore` / `docker-compose.yml`：根目录自包含多阶段构建（预置 `xiaomi_home` `v0.5.0`、`xiaomi_gateway3` `v4.3.0`、`extended_openai_conversation` `2.0.3`、`edge_tts` `v0.7.8`、`hacs` `2.0.5` 及依赖）与本机调试编排。
 - `.github/workflows/docker.yml`：GitHub Actions 流水线（`test` + 配置漂移检查 → 原生 `check_config` 门禁 → `linux/amd64,linux/arm64` 双架构推送阿里云北京 ACR）。
@@ -59,10 +60,10 @@ Home Assistant 将声明式配置与运行时数据混放在 `/config`，启动�
 ## 首次启动后的 HA 集成配置
 
 1. **接入 DeepSmart KNX（本地有线）**：在主路由器中将 `192.168.31.111` 绑定静态 IP 并禁止访问互联网；打开 `http://<Z2Pro_IP>:8123`，添加 **KNX** 集成 → 选择 Tunneling → 填写 `192.168.31.111`、端口 `3671`。
-2. **接入米家多模网关 2（本地无线）**：在米家 App 中关闭多模网关 2 的固件自动升级；在 HA 中添加已预装的 **Xiaomi Gateway 3** 集成即可本地接入蓝牙 Mesh 灯泡与温湿度计。
-3. **接入国产大模型（OpenAI 兼容）**：在 HA 中添加已预装的 **Extended OpenAI Conversation** 集成，开启 Tool Calling，并粘贴 `configs/ha/prompts/assistant_system_prompt.txt` 作为系统提示词；仅暴露上层 `light.*` / `cover.*` / `climate.*` / `fan.*` 与传感器实体（不要暴露 `knx_*` 底层供电或寄存器实体）：
+2. **接入米家多模网关 2**：固件 `1.0.8+` 推荐使用已预装的小米官方 **`Xiaomi Home`** 自定义集成（在「添加集成」直接搜 `Xiaomi Home`，认准橙色小箱子图标，走小米官网 OAuth2 授权；若回调跳转 `http://homeassistant.local:8123/...` 无法打开，将域名改为 `<Z2Pro_IP>:8123` 保留路径参数回车即可）；早期可软件开启 Telnet 的固件也可选用 **Xiaomi Gateway 3** 本地接入。
+3. **接入国产大模型与语音助手（Assist）**：在 HA 中添加已预装的 **Extended OpenAI Conversation** 与 **Edge TTS**（`zh-CN-XiaoxiaoNeural`），开启 Tool Calling，并将 `configs/ha/prompts/assistant_system_prompt.txt`（已内置 `exposed_entities` Jinja2 实时状态模板与中文管家规则）粘贴为系统提示词；关闭自动暴露，仅暴露上层 `light.*` / `cover.*` / `climate.*` / `fan.*` / `humidifier.*`、独立米家灯与关键传感器实体（不要暴露 `knx_*` 底层供电或寄存器实体）：
    - **通义千问（阿里云百炼）**：Base URL `https://dashscope.aliyuncs.com/compatible-mode/v1`，模型推荐 `qwen-plus` / `qwen-turbo`。
-   - **DeepSeek**：Base URL `https://api.deepseek.com/v1`，模型推荐 `deepseek-chat`（不要选 `deepseek-reasoner`）。
+   - **DeepSeek**：Base URL `https://api.deepseek.com`，模型推荐 `deepseek-flash`。
 
 ## 本机调试
 

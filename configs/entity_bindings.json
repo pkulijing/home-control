@@ -1,0 +1,35 @@
+{
+  "mijia_lights": {
+    "1634822": [
+      "light.lemesh_cn_1006069171_wy0c09_s_2",
+      "light.lemesh_cn_1006219707_wy0c09_s_2",
+      "light.lemesh_cn_1006219793_wy0c09_s_2"
+    ],
+    "1634831": [
+      "light.lemesh_cn_1006219278_wy0c09_s_2",
+      "light.lemesh_cn_1005919654_wy0c09_s_2"
+    ],
+    "1634855": [
+      "light.lemesh_cn_1006334975_wy0c09_s_2",
+      "light.lemesh_cn_1006219103_wy0c09_s_2",
+      "light.lemesh_cn_1006134275_wy0c09_s_2",
+      "light.lemesh_cn_1094610182_wy0c09_s_2"
+    ],
+    "1634833": [
+      "light.lemesh_cn_1006219888_wy0c09_s_2"
+    ],
+    "1634852": [
+      "light.lemesh_cn_1005919744_wy0c09_s_2",
+      "light.lemesh_cn_1006219260_wy0c09_s_2",
+      "light.lemesh_cn_1006336523_wy0c09_s_2",
+      "light.090615_cn_1009900982_mlig02_s_2"
+    ],
+    "1634838": "light.mijia_cn_group_1763881370675458048_group3_s_2_light"
+  },
+  "room_temp_sensors": {
+    "77331": "sensor.miaomiaoc_cn_blt_3_186m6dscglo00_t6_temperature_p_3_1001",
+    "77333": "sensor.miaomiaoc_cn_blt_3_1kd2dtb944g01_t2_temperature_p_2_1",
+    "77334": "sensor.miaomiaoc_cn_blt_3_1gjjaf5mckg00_t2_temperature_p_2_1",
+    "77335": "sensor.miaomiaoc_cn_blt_3_1gjj891904k01_t2_temperature_p_2_1"
+  }
+}

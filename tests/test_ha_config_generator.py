@@ -5,9 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
-from home_control.ha_generator import EntityBindings, HaConfigGenerator
+from home_control.ha_generator import EntityBindings, HaConfigGenerator, load_entity_bindings
 from home_control.models import (
     ClientDriverSpec,
     DeepSmartSnapshot,
@@ -249,8 +250,113 @@ def test_generate_ha_configs_with_mijia_bulb_and_temp_bindings(tmp_path: Path) -
     # Soft off must NOT turn off the KNX 220V relay switch.
     assert "switch.turn_off" not in turn_off_dump
     assert "light.yeelink_living_main" in turn_off_dump
+    # Ensure kelvin clamp and wait_template are present for single-bulb binding too.
+    assert light_item["min_kelvin"] == 3000
+    assert light_item["max_kelvin"] == 6400
+    assert "wait_template" in turn_on_dump
+    assert "continue_on_error" in turn_on_dump
 
     climate_pkg = _load_yaml(tmp_path / "packages" / "climate_and_covers.yaml")
     ac_item = next(s["climate"][0] for s in climate_pkg["template"] if "climate" in s)
     assert "sensor.miaomiaoce_living_temp" in ac_item["current_temperature"]
     assert "sensor.knx_living_room_ac_current_temp" in ac_item["current_temperature"]
+
+
+def test_generate_ha_configs_with_multi_bulb_binding_and_kelvin_bounds(tmp_path: Path) -> None:
+    bindings = EntityBindings(
+        mijia_lights={"1634831": ["light.lemesh_center_1", "light.lemesh_center_2"]}
+    )
+    HaConfigGenerator(bindings=bindings).generate(_sample_snapshot(), tmp_path)
+
+    light_pkg = _load_yaml(tmp_path / "packages" / "light_fusion.yaml")
+    light_item = light_pkg["template"][0]["light"][0]
+    expected_targets = ["light.lemesh_center_1", "light.lemesh_center_2"]
+
+    assert light_item["min_kelvin"] == 3000
+    assert light_item["max_kelvin"] == 6400
+    assert (
+        light_item["state"] == "{{ is_state('switch.knx_living_room_main_light', 'on') and "
+        "(is_state('light.lemesh_center_1', 'on') or is_state('light.lemesh_center_2', 'on')) }}"
+    )
+    assert "select('number')" in light_item["level"]
+    assert "max | int" in light_item["level"]
+    assert "3000" in light_item["temperature_kelvin"]
+    assert "6400" in light_item["temperature_kelvin"]
+    assert "none" in light_item["temperature_kelvin"]
+
+    turn_on = light_item["turn_on"]
+    assert turn_on[0]["then"][2]["wait_template"] == (
+        "{{ not is_state('light.lemesh_center_1', 'unavailable') and "
+        "not is_state('light.lemesh_center_2', 'unavailable') }}"
+    )
+    assert turn_on[0]["then"][2]["continue_on_error"] is True
+    assert turn_on[1]["target"]["entity_id"] == expected_targets
+
+    turn_off = light_item["turn_off"]
+    assert turn_off[0]["target"]["entity_id"] == expected_targets
+    assert "switch.turn_off" not in str(turn_off)
+
+    set_level = light_item["set_level"]
+    assert set_level[1]["target"]["entity_id"] == expected_targets
+    assert set_level[1]["data"]["brightness"] == "{{ brightness }}"
+
+    set_temp = light_item["set_temperature"]
+    assert set_temp[0]["then"][2]["continue_on_error"] is True
+    choose_block = set_temp[1]
+    both_cond = choose_block["choose"][0]["conditions"][0]["value_template"]
+    assert "brightness is defined" in both_cond
+    both_seq = choose_block["choose"][0]["sequence"][0]
+    assert both_seq["target"]["entity_id"] == expected_targets
+    assert both_seq["data"]["color_temp_kelvin"] == "{{ color_temp_kelvin }}"
+    assert both_seq["data"]["brightness"] == "{{ brightness }}"
+    default_seq = choose_block["default"][0]
+    assert default_seq["target"]["entity_id"] == expected_targets
+    assert default_seq["data"] == {"color_temp_kelvin": "{{ color_temp_kelvin }}"}
+
+
+def test_entity_bindings_from_dict_and_load(tmp_path: Path) -> None:
+    bindings = EntityBindings.from_dict(
+        {
+            "mijia_lights": {
+                "1634831": ["light.a", "light.b"],
+                "1634838": "light.group_master",
+            },
+            "room_temp_sensors": {"77331": "sensor.living_temp"},
+        }
+    )
+    assert bindings.normalized_bulbs(1634831) == ("light.a", "light.b")
+    assert bindings.normalized_bulbs("1634838") == ("light.group_master",)
+    assert bindings.normalized_bulbs(9999999) == ()
+    assert bindings.room_temp_sensors["77331"] == "sensor.living_temp"
+
+    bindings_file = tmp_path / "entity_bindings.json"
+    bindings_file.write_text(
+        '{"mijia_lights": {"1634831": ["light.x", "light.y"]}, '
+        '"room_temp_sensors": {"77331": "sensor.t1"}}',
+        encoding="utf-8",
+    )
+    loaded = load_entity_bindings(bindings_file)
+    assert loaded.normalized_bulbs(1634831) == ("light.x", "light.y")
+    assert loaded.room_temp_sensors == {"77331": "sensor.t1"}
+
+    with pytest.raises(ValueError):
+        EntityBindings.from_dict({"mijia_lights": {"1634831": []}})
+    with pytest.raises(ValueError):
+        EntityBindings.from_dict({"mijia_lights": {"1634831": ["light.a", ""]}})
+    with pytest.raises(ValueError):
+        EntityBindings.from_dict({"mijia_lights": {"1634831": 123}})
+    with pytest.raises(ValueError):
+        EntityBindings.from_dict({"room_temp_sensors": {"77331": ""}})
+    with pytest.raises(ValueError):
+        EntityBindings.from_dict({"mijia_light": {"1634831": ["light.a"]}})
+
+
+def test_assistant_prompt_includes_exposed_entities_jinja_template(tmp_path: Path) -> None:
+    HaConfigGenerator().generate(_sample_snapshot(), tmp_path)
+    prompt_txt = (tmp_path / "prompts" / "assistant_system_prompt.txt").read_text(encoding="utf-8")
+    assert "{{ now()" in prompt_txt
+    assert "{% for entity in exposed_entities" in prompt_txt
+    assert "area_name(" in prompt_txt
+    assert "current_temperature" in prompt_txt
+    assert "execute_services" in prompt_txt
+    assert "书房空调" in prompt_txt

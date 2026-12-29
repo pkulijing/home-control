@@ -6,15 +6,106 @@ template:
   - name: 玄关筒灯
     default_entity_id: light.entrance_downlight
     unique_id: fusion_light_1634822
-    state: '{{ is_state(''switch.knx_entrance_downlight'', ''on'') }}'
+    state: '{{ is_state(''switch.knx_entrance_downlight'', ''on'') and (is_state(''light.lemesh_cn_1006069171_wy0c09_s_2'',
+      ''on'') or is_state(''light.lemesh_cn_1006219707_wy0c09_s_2'', ''on'') or is_state(''light.lemesh_cn_1006219793_wy0c09_s_2'',
+      ''on'')) }}'
+    level: '{% set bs = [state_attr(''light.lemesh_cn_1006069171_wy0c09_s_2'', ''brightness''), state_attr(''light.lemesh_cn_1006219707_wy0c09_s_2'',
+      ''brightness''), state_attr(''light.lemesh_cn_1006219793_wy0c09_s_2'', ''brightness'')] | select(''number'') | list
+      %}{{ (bs | max | int) if bs else 0 }}'
+    temperature_kelvin: '{% set ks = [state_attr(''light.lemesh_cn_1006069171_wy0c09_s_2'', ''color_temp_kelvin''), state_attr(''light.lemesh_cn_1006219707_wy0c09_s_2'',
+      ''color_temp_kelvin''), state_attr(''light.lemesh_cn_1006219793_wy0c09_s_2'', ''color_temp_kelvin'')] | select(''number'')
+      | list %}{{ ([3000, [(ks[0] | int), 6400] | min] | max) if ks else none }}'
+    min_kelvin: 3000
+    max_kelvin: 6400
     turn_on:
-    - action: switch.turn_on
-      target:
+    - if:
+      - condition: state
         entity_id: switch.knx_entrance_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_entrance_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006069171_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1006219707_wy0c09_s_2'',
+          ''unavailable'') and not is_state(''light.lemesh_cn_1006219793_wy0c09_s_2'', ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id:
+        - light.lemesh_cn_1006069171_wy0c09_s_2
+        - light.lemesh_cn_1006219707_wy0c09_s_2
+        - light.lemesh_cn_1006219793_wy0c09_s_2
     turn_off:
-    - action: switch.turn_off
+    - action: light.turn_off
       target:
+        entity_id:
+        - light.lemesh_cn_1006069171_wy0c09_s_2
+        - light.lemesh_cn_1006219707_wy0c09_s_2
+        - light.lemesh_cn_1006219793_wy0c09_s_2
+    set_level:
+    - if:
+      - condition: state
         entity_id: switch.knx_entrance_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_entrance_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006069171_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1006219707_wy0c09_s_2'',
+          ''unavailable'') and not is_state(''light.lemesh_cn_1006219793_wy0c09_s_2'', ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id:
+        - light.lemesh_cn_1006069171_wy0c09_s_2
+        - light.lemesh_cn_1006219707_wy0c09_s_2
+        - light.lemesh_cn_1006219793_wy0c09_s_2
+      data:
+        brightness: '{{ brightness }}'
+    set_temperature:
+    - if:
+      - condition: state
+        entity_id: switch.knx_entrance_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_entrance_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006069171_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1006219707_wy0c09_s_2'',
+          ''unavailable'') and not is_state(''light.lemesh_cn_1006219793_wy0c09_s_2'', ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - choose:
+      - conditions:
+        - condition: template
+          value_template: '{{ brightness is defined and brightness is not none }}'
+        sequence:
+        - action: light.turn_on
+          target:
+            entity_id:
+            - light.lemesh_cn_1006069171_wy0c09_s_2
+            - light.lemesh_cn_1006219707_wy0c09_s_2
+            - light.lemesh_cn_1006219793_wy0c09_s_2
+          data:
+            color_temp_kelvin: '{{ color_temp_kelvin }}'
+            brightness: '{{ brightness }}'
+      default:
+      - action: light.turn_on
+        target:
+          entity_id:
+          - light.lemesh_cn_1006069171_wy0c09_s_2
+          - light.lemesh_cn_1006219707_wy0c09_s_2
+          - light.lemesh_cn_1006219793_wy0c09_s_2
+        data:
+          color_temp_kelvin: '{{ color_temp_kelvin }}'
   - name: 玄关灯带灯
     default_entity_id: light.entrance_strip_light
     unique_id: fusion_light_1634830
@@ -30,15 +121,99 @@ template:
   - name: 客厅主灯
     default_entity_id: light.living_room_main_light
     unique_id: fusion_light_1634831
-    state: '{{ is_state(''switch.knx_living_room_main_light'', ''on'') }}'
+    state: '{{ is_state(''switch.knx_living_room_main_light'', ''on'') and (is_state(''light.lemesh_cn_1006219278_wy0c09_s_2'',
+      ''on'') or is_state(''light.lemesh_cn_1005919654_wy0c09_s_2'', ''on'')) }}'
+    level: '{% set bs = [state_attr(''light.lemesh_cn_1006219278_wy0c09_s_2'', ''brightness''), state_attr(''light.lemesh_cn_1005919654_wy0c09_s_2'',
+      ''brightness'')] | select(''number'') | list %}{{ (bs | max | int) if bs else 0 }}'
+    temperature_kelvin: '{% set ks = [state_attr(''light.lemesh_cn_1006219278_wy0c09_s_2'', ''color_temp_kelvin''), state_attr(''light.lemesh_cn_1005919654_wy0c09_s_2'',
+      ''color_temp_kelvin'')] | select(''number'') | list %}{{ ([3000, [(ks[0] | int), 6400] | min] | max) if ks else none
+      }}'
+    min_kelvin: 3000
+    max_kelvin: 6400
     turn_on:
-    - action: switch.turn_on
-      target:
+    - if:
+      - condition: state
         entity_id: switch.knx_living_room_main_light
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_living_room_main_light
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006219278_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1005919654_wy0c09_s_2'',
+          ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id:
+        - light.lemesh_cn_1006219278_wy0c09_s_2
+        - light.lemesh_cn_1005919654_wy0c09_s_2
     turn_off:
-    - action: switch.turn_off
+    - action: light.turn_off
       target:
+        entity_id:
+        - light.lemesh_cn_1006219278_wy0c09_s_2
+        - light.lemesh_cn_1005919654_wy0c09_s_2
+    set_level:
+    - if:
+      - condition: state
         entity_id: switch.knx_living_room_main_light
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_living_room_main_light
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006219278_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1005919654_wy0c09_s_2'',
+          ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id:
+        - light.lemesh_cn_1006219278_wy0c09_s_2
+        - light.lemesh_cn_1005919654_wy0c09_s_2
+      data:
+        brightness: '{{ brightness }}'
+    set_temperature:
+    - if:
+      - condition: state
+        entity_id: switch.knx_living_room_main_light
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_living_room_main_light
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006219278_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1005919654_wy0c09_s_2'',
+          ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - choose:
+      - conditions:
+        - condition: template
+          value_template: '{{ brightness is defined and brightness is not none }}'
+        sequence:
+        - action: light.turn_on
+          target:
+            entity_id:
+            - light.lemesh_cn_1006219278_wy0c09_s_2
+            - light.lemesh_cn_1005919654_wy0c09_s_2
+          data:
+            color_temp_kelvin: '{{ color_temp_kelvin }}'
+            brightness: '{{ brightness }}'
+      default:
+      - action: light.turn_on
+        target:
+          entity_id:
+          - light.lemesh_cn_1006219278_wy0c09_s_2
+          - light.lemesh_cn_1005919654_wy0c09_s_2
+        data:
+          color_temp_kelvin: '{{ color_temp_kelvin }}'
   - name: 客厅灯带灯
     default_entity_id: light.living_room_strip_light
     unique_id: fusion_light_1634832
@@ -54,39 +229,308 @@ template:
   - name: 客厅筒灯
     default_entity_id: light.living_room_downlight
     unique_id: fusion_light_1634855
-    state: '{{ is_state(''switch.knx_living_room_downlight'', ''on'') }}'
+    state: '{{ is_state(''switch.knx_living_room_downlight'', ''on'') and (is_state(''light.lemesh_cn_1006334975_wy0c09_s_2'',
+      ''on'') or is_state(''light.lemesh_cn_1006219103_wy0c09_s_2'', ''on'') or is_state(''light.lemesh_cn_1006134275_wy0c09_s_2'',
+      ''on'') or is_state(''light.lemesh_cn_1094610182_wy0c09_s_2'', ''on'')) }}'
+    level: '{% set bs = [state_attr(''light.lemesh_cn_1006334975_wy0c09_s_2'', ''brightness''), state_attr(''light.lemesh_cn_1006219103_wy0c09_s_2'',
+      ''brightness''), state_attr(''light.lemesh_cn_1006134275_wy0c09_s_2'', ''brightness''), state_attr(''light.lemesh_cn_1094610182_wy0c09_s_2'',
+      ''brightness'')] | select(''number'') | list %}{{ (bs | max | int) if bs else 0 }}'
+    temperature_kelvin: '{% set ks = [state_attr(''light.lemesh_cn_1006334975_wy0c09_s_2'', ''color_temp_kelvin''), state_attr(''light.lemesh_cn_1006219103_wy0c09_s_2'',
+      ''color_temp_kelvin''), state_attr(''light.lemesh_cn_1006134275_wy0c09_s_2'', ''color_temp_kelvin''), state_attr(''light.lemesh_cn_1094610182_wy0c09_s_2'',
+      ''color_temp_kelvin'')] | select(''number'') | list %}{{ ([3000, [(ks[0] | int), 6400] | min] | max) if ks else none
+      }}'
+    min_kelvin: 3000
+    max_kelvin: 6400
     turn_on:
-    - action: switch.turn_on
-      target:
+    - if:
+      - condition: state
         entity_id: switch.knx_living_room_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_living_room_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006334975_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1006219103_wy0c09_s_2'',
+          ''unavailable'') and not is_state(''light.lemesh_cn_1006134275_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1094610182_wy0c09_s_2'',
+          ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id:
+        - light.lemesh_cn_1006334975_wy0c09_s_2
+        - light.lemesh_cn_1006219103_wy0c09_s_2
+        - light.lemesh_cn_1006134275_wy0c09_s_2
+        - light.lemesh_cn_1094610182_wy0c09_s_2
     turn_off:
-    - action: switch.turn_off
+    - action: light.turn_off
       target:
+        entity_id:
+        - light.lemesh_cn_1006334975_wy0c09_s_2
+        - light.lemesh_cn_1006219103_wy0c09_s_2
+        - light.lemesh_cn_1006134275_wy0c09_s_2
+        - light.lemesh_cn_1094610182_wy0c09_s_2
+    set_level:
+    - if:
+      - condition: state
         entity_id: switch.knx_living_room_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_living_room_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006334975_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1006219103_wy0c09_s_2'',
+          ''unavailable'') and not is_state(''light.lemesh_cn_1006134275_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1094610182_wy0c09_s_2'',
+          ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id:
+        - light.lemesh_cn_1006334975_wy0c09_s_2
+        - light.lemesh_cn_1006219103_wy0c09_s_2
+        - light.lemesh_cn_1006134275_wy0c09_s_2
+        - light.lemesh_cn_1094610182_wy0c09_s_2
+      data:
+        brightness: '{{ brightness }}'
+    set_temperature:
+    - if:
+      - condition: state
+        entity_id: switch.knx_living_room_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_living_room_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006334975_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1006219103_wy0c09_s_2'',
+          ''unavailable'') and not is_state(''light.lemesh_cn_1006134275_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1094610182_wy0c09_s_2'',
+          ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - choose:
+      - conditions:
+        - condition: template
+          value_template: '{{ brightness is defined and brightness is not none }}'
+        sequence:
+        - action: light.turn_on
+          target:
+            entity_id:
+            - light.lemesh_cn_1006334975_wy0c09_s_2
+            - light.lemesh_cn_1006219103_wy0c09_s_2
+            - light.lemesh_cn_1006134275_wy0c09_s_2
+            - light.lemesh_cn_1094610182_wy0c09_s_2
+          data:
+            color_temp_kelvin: '{{ color_temp_kelvin }}'
+            brightness: '{{ brightness }}'
+      default:
+      - action: light.turn_on
+        target:
+          entity_id:
+          - light.lemesh_cn_1006334975_wy0c09_s_2
+          - light.lemesh_cn_1006219103_wy0c09_s_2
+          - light.lemesh_cn_1006134275_wy0c09_s_2
+          - light.lemesh_cn_1094610182_wy0c09_s_2
+        data:
+          color_temp_kelvin: '{{ color_temp_kelvin }}'
   - name: 餐厅主灯
     default_entity_id: light.dining_room_main_light
     unique_id: fusion_light_1634833
-    state: '{{ is_state(''switch.knx_dining_room_main_light'', ''on'') }}'
+    state: '{{ is_state(''switch.knx_dining_room_main_light'', ''on'') and is_state(''light.lemesh_cn_1006219888_wy0c09_s_2'',
+      ''on'') }}'
+    level: '{{ state_attr(''light.lemesh_cn_1006219888_wy0c09_s_2'', ''brightness'') | int(0) }}'
+    temperature_kelvin: '{% set k = state_attr(''light.lemesh_cn_1006219888_wy0c09_s_2'', ''color_temp_kelvin'') %}{{ ([3000,
+      [k | int, 6400] | min] | max) if k is number else none }}'
+    min_kelvin: 3000
+    max_kelvin: 6400
     turn_on:
-    - action: switch.turn_on
-      target:
+    - if:
+      - condition: state
         entity_id: switch.knx_dining_room_main_light
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_dining_room_main_light
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006219888_wy0c09_s_2'', ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id: light.lemesh_cn_1006219888_wy0c09_s_2
     turn_off:
-    - action: switch.turn_off
+    - action: light.turn_off
       target:
+        entity_id: light.lemesh_cn_1006219888_wy0c09_s_2
+    set_level:
+    - if:
+      - condition: state
         entity_id: switch.knx_dining_room_main_light
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_dining_room_main_light
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006219888_wy0c09_s_2'', ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id: light.lemesh_cn_1006219888_wy0c09_s_2
+      data:
+        brightness: '{{ brightness }}'
+    set_temperature:
+    - if:
+      - condition: state
+        entity_id: switch.knx_dining_room_main_light
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_dining_room_main_light
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1006219888_wy0c09_s_2'', ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - choose:
+      - conditions:
+        - condition: template
+          value_template: '{{ brightness is defined and brightness is not none }}'
+        sequence:
+        - action: light.turn_on
+          target:
+            entity_id: light.lemesh_cn_1006219888_wy0c09_s_2
+          data:
+            color_temp_kelvin: '{{ color_temp_kelvin }}'
+            brightness: '{{ brightness }}'
+      default:
+      - action: light.turn_on
+        target:
+          entity_id: light.lemesh_cn_1006219888_wy0c09_s_2
+        data:
+          color_temp_kelvin: '{{ color_temp_kelvin }}'
   - name: 餐厅筒灯
     default_entity_id: light.dining_room_downlight
     unique_id: fusion_light_1634852
-    state: '{{ is_state(''switch.knx_dining_room_downlight'', ''on'') }}'
+    state: '{{ is_state(''switch.knx_dining_room_downlight'', ''on'') and (is_state(''light.lemesh_cn_1005919744_wy0c09_s_2'',
+      ''on'') or is_state(''light.lemesh_cn_1006219260_wy0c09_s_2'', ''on'') or is_state(''light.lemesh_cn_1006336523_wy0c09_s_2'',
+      ''on'') or is_state(''light.090615_cn_1009900982_mlig02_s_2'', ''on'')) }}'
+    level: '{% set bs = [state_attr(''light.lemesh_cn_1005919744_wy0c09_s_2'', ''brightness''), state_attr(''light.lemesh_cn_1006219260_wy0c09_s_2'',
+      ''brightness''), state_attr(''light.lemesh_cn_1006336523_wy0c09_s_2'', ''brightness''), state_attr(''light.090615_cn_1009900982_mlig02_s_2'',
+      ''brightness'')] | select(''number'') | list %}{{ (bs | max | int) if bs else 0 }}'
+    temperature_kelvin: '{% set ks = [state_attr(''light.lemesh_cn_1005919744_wy0c09_s_2'', ''color_temp_kelvin''), state_attr(''light.lemesh_cn_1006219260_wy0c09_s_2'',
+      ''color_temp_kelvin''), state_attr(''light.lemesh_cn_1006336523_wy0c09_s_2'', ''color_temp_kelvin''), state_attr(''light.090615_cn_1009900982_mlig02_s_2'',
+      ''color_temp_kelvin'')] | select(''number'') | list %}{{ ([3000, [(ks[0] | int), 6400] | min] | max) if ks else none
+      }}'
+    min_kelvin: 3000
+    max_kelvin: 6400
     turn_on:
-    - action: switch.turn_on
-      target:
+    - if:
+      - condition: state
         entity_id: switch.knx_dining_room_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_dining_room_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1005919744_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1006219260_wy0c09_s_2'',
+          ''unavailable'') and not is_state(''light.lemesh_cn_1006336523_wy0c09_s_2'', ''unavailable'') and not is_state(''light.090615_cn_1009900982_mlig02_s_2'',
+          ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id:
+        - light.lemesh_cn_1005919744_wy0c09_s_2
+        - light.lemesh_cn_1006219260_wy0c09_s_2
+        - light.lemesh_cn_1006336523_wy0c09_s_2
+        - light.090615_cn_1009900982_mlig02_s_2
     turn_off:
-    - action: switch.turn_off
+    - action: light.turn_off
       target:
+        entity_id:
+        - light.lemesh_cn_1005919744_wy0c09_s_2
+        - light.lemesh_cn_1006219260_wy0c09_s_2
+        - light.lemesh_cn_1006336523_wy0c09_s_2
+        - light.090615_cn_1009900982_mlig02_s_2
+    set_level:
+    - if:
+      - condition: state
         entity_id: switch.knx_dining_room_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_dining_room_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1005919744_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1006219260_wy0c09_s_2'',
+          ''unavailable'') and not is_state(''light.lemesh_cn_1006336523_wy0c09_s_2'', ''unavailable'') and not is_state(''light.090615_cn_1009900982_mlig02_s_2'',
+          ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id:
+        - light.lemesh_cn_1005919744_wy0c09_s_2
+        - light.lemesh_cn_1006219260_wy0c09_s_2
+        - light.lemesh_cn_1006336523_wy0c09_s_2
+        - light.090615_cn_1009900982_mlig02_s_2
+      data:
+        brightness: '{{ brightness }}'
+    set_temperature:
+    - if:
+      - condition: state
+        entity_id: switch.knx_dining_room_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_dining_room_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.lemesh_cn_1005919744_wy0c09_s_2'', ''unavailable'') and not is_state(''light.lemesh_cn_1006219260_wy0c09_s_2'',
+          ''unavailable'') and not is_state(''light.lemesh_cn_1006336523_wy0c09_s_2'', ''unavailable'') and not is_state(''light.090615_cn_1009900982_mlig02_s_2'',
+          ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - choose:
+      - conditions:
+        - condition: template
+          value_template: '{{ brightness is defined and brightness is not none }}'
+        sequence:
+        - action: light.turn_on
+          target:
+            entity_id:
+            - light.lemesh_cn_1005919744_wy0c09_s_2
+            - light.lemesh_cn_1006219260_wy0c09_s_2
+            - light.lemesh_cn_1006336523_wy0c09_s_2
+            - light.090615_cn_1009900982_mlig02_s_2
+          data:
+            color_temp_kelvin: '{{ color_temp_kelvin }}'
+            brightness: '{{ brightness }}'
+      default:
+      - action: light.turn_on
+        target:
+          entity_id:
+          - light.lemesh_cn_1005919744_wy0c09_s_2
+          - light.lemesh_cn_1006219260_wy0c09_s_2
+          - light.lemesh_cn_1006336523_wy0c09_s_2
+          - light.090615_cn_1009900982_mlig02_s_2
+        data:
+          color_temp_kelvin: '{{ color_temp_kelvin }}'
   - name: 主卧主灯
     default_entity_id: light.master_bedroom_main_light
     unique_id: fusion_light_1634837
@@ -102,15 +546,84 @@ template:
   - name: 主卧筒灯
     default_entity_id: light.master_bedroom_downlight
     unique_id: fusion_light_1634838
-    state: '{{ is_state(''switch.knx_master_bedroom_downlight'', ''on'') }}'
+    state: '{{ is_state(''switch.knx_master_bedroom_downlight'', ''on'') and is_state(''light.mijia_cn_group_1763881370675458048_group3_s_2_light'',
+      ''on'') }}'
+    level: '{{ state_attr(''light.mijia_cn_group_1763881370675458048_group3_s_2_light'', ''brightness'') | int(0) }}'
+    temperature_kelvin: '{% set k = state_attr(''light.mijia_cn_group_1763881370675458048_group3_s_2_light'', ''color_temp_kelvin'')
+      %}{{ ([3000, [k | int, 6400] | min] | max) if k is number else none }}'
+    min_kelvin: 3000
+    max_kelvin: 6400
     turn_on:
-    - action: switch.turn_on
-      target:
+    - if:
+      - condition: state
         entity_id: switch.knx_master_bedroom_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_master_bedroom_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.mijia_cn_group_1763881370675458048_group3_s_2_light'', ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id: light.mijia_cn_group_1763881370675458048_group3_s_2_light
     turn_off:
-    - action: switch.turn_off
+    - action: light.turn_off
       target:
+        entity_id: light.mijia_cn_group_1763881370675458048_group3_s_2_light
+    set_level:
+    - if:
+      - condition: state
         entity_id: switch.knx_master_bedroom_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_master_bedroom_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.mijia_cn_group_1763881370675458048_group3_s_2_light'', ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id: light.mijia_cn_group_1763881370675458048_group3_s_2_light
+      data:
+        brightness: '{{ brightness }}'
+    set_temperature:
+    - if:
+      - condition: state
+        entity_id: switch.knx_master_bedroom_downlight
+        state: 'off'
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.knx_master_bedroom_downlight
+      - delay:
+          milliseconds: 1500
+      - wait_template: '{{ not is_state(''light.mijia_cn_group_1763881370675458048_group3_s_2_light'', ''unavailable'') }}'
+        timeout: 00:00:04
+        continue_on_error: true
+    - choose:
+      - conditions:
+        - condition: template
+          value_template: '{{ brightness is defined and brightness is not none }}'
+        sequence:
+        - action: light.turn_on
+          target:
+            entity_id: light.mijia_cn_group_1763881370675458048_group3_s_2_light
+          data:
+            color_temp_kelvin: '{{ color_temp_kelvin }}'
+            brightness: '{{ brightness }}'
+      default:
+      - action: light.turn_on
+        target:
+          entity_id: light.mijia_cn_group_1763881370675458048_group3_s_2_light
+        data:
+          color_temp_kelvin: '{{ color_temp_kelvin }}'
   - name: 主卧灯带灯
     default_entity_id: light.master_bedroom_strip_light
     unique_id: fusion_light_1634839
