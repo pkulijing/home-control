@@ -18,6 +18,7 @@ RUN if [ -n "${PIP_INDEX_URL}" ]; then \
 
 # Keep baked integrations and Git-managed configs outside /config so host bind mounts never shadow them.
 COPY --from=component-fetcher /opt/ha-gateway-fetch/custom_components /opt/ha-gateway/custom_components
+COPY LICENSE /opt/ha-gateway/LICENSE
 COPY configs/ha /opt/ha-gateway/default_config
 COPY docker/ha-gateway-entrypoint.sh /usr/local/bin/ha-gateway-entrypoint.sh
 RUN chmod -R a+rX /opt/ha-gateway && chmod 0755 /usr/local/bin/ha-gateway-entrypoint.sh
